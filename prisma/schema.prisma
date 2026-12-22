@@ -1,0 +1,546 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PublicationType {
+  JOURNAL_ARTICLE
+  CONFERENCE_PAPER
+  BOOK_CHAPTER
+  BOOK
+  PREPRINT
+  THESIS
+  TECHNICAL_REPORT
+  OTHER
+}
+
+enum ProjectStatus {
+  PLANNED
+  ONGOING
+  COMPLETED
+}
+
+enum MediaKind {
+  IMAGE
+  PDF
+  CV
+  VIDEO
+}
+
+enum TeamCategory {
+  FOUNDING_MEMBER
+  CORE_TEAM
+  RESEARCH_SCHOLAR
+}
+
+enum RecruitmentStatus {
+  RECRUITING
+  IN_PROGRESS
+  SUBMITTED
+  ACCEPTED
+  CLOSED
+}
+
+enum AuthorshipPositionStatus {
+  OPEN
+  UNDER_REVIEW
+  FILLED
+}
+
+enum ApplicationStatus {
+  NEW
+  SHORTLISTED
+  ACCEPTED
+  REJECTED
+}
+
+enum ConferenceRank {
+  A_STAR
+  A
+}
+
+/// People who can sign in to /admin. Separate from TeamMember, which is public content.
+model Admin {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(ADMIN)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions      Session[]
+  activity      ActivityLog[]
+  media         MediaFile[]
+  announcements Announcement[]
+}
+
+/// Only the SHA-256 of the session token is stored, so a leaked database cannot be used to sign in.
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  adminId   String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+/// Fixed-window counters for sign-in, contact form and upload limits.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+/// One row per uploaded file. The bytes live in the storage driver under `key`.
+model MediaFile {
+  id           String    @id @default(cuid())
+  key          String    @unique
+  kind         MediaKind
+  mimeType     String
+  size         Int
+  originalName String
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+
+  uploadedBy Admin? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  publicationPdfs         Publication[]        @relation("PublicationPdf")
+  publicationCovers       Publication[]        @relation("PublicationCover")
+  researchAreaCovers      ResearchArea[]
+  projectCovers           Project[]
+  memberPhotos            TeamMember[]
+  announcementCovers      Announcement[]
+  applicationCv           ResearchApplication?
+  researchVideoFiles      ResearchVideo[]      @relation("ResearchVideoFile")
+  researchVideoThumbnails ResearchVideo[]      @relation("ResearchVideoThumbnail")
+  projectMaterials        ProjectMaterial[]
+
+  @@index([createdAt])
+}
+
+model TeamMember {
+  id                String       @id @default(cuid())
+  slug              String       @unique
+  name              String
+  designation       String
+  category          TeamCategory @default(CORE_TEAM)
+  biography         String?
+  academicInterests String?
+  researchInterests String?
+  qualifications    String?
+  affiliation       String?
+  email             String?
+  linkedinUrl       String?
+  scholarUrl        String?
+  orcidUrl          String?
+  websiteUrl        String?
+  profileLinks      String?
+  displayOrder      Int          @default(0)
+  photoId           String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  photo    MediaFile?      @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  author   Author?
+  projects ProjectMember[]
+
+  @@index([displayOrder])
+}
+
+/// Anyone who has written a paper. Linked to a TeamMember when the author belongs to the lab.
+model Author {
+  id           String   @id @default(cuid())
+  name         String
+  teamMemberId String?  @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  teamMember   TeamMember?         @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  publications PublicationAuthor[]
+
+  @@index([name])
+}
+
+model Publication {
+  id              String            @id @default(cuid())
+  slug            String            @unique
+  title           String
+  abstract        String
+  description     String?
+  type            PublicationType   @default(JOURNAL_ARTICLE)
+  status          PublicationStatus @default(DRAFT)
+  featured        Boolean           @default(false)
+  journalName     String?
+  conferenceName  String?
+  publisher       String?
+  publicationYear Int
+  publicationDate DateTime?
+  volume          String?
+  issue           String?
+  pages           String?
+  doi             String?           @unique
+  isbn            String?
+  methodology     String?
+  findings        String?
+  references      String?
+  externalUrl     String?
+  codeUrl         String?
+  datasetUrl      String?
+  metaTitle       String?
+  metaDescription String?
+  /// When the paper first went live on this site (not the journal's date).
+  publishedAt     DateTime?
+  pdfId           String?
+  coverId         String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  pdf      MediaFile?          @relation("PublicationPdf", fields: [pdfId], references: [id], onDelete: SetNull)
+  cover    MediaFile?          @relation("PublicationCover", fields: [coverId], references: [id], onDelete: SetNull)
+  authors  PublicationAuthor[]
+  areas    ResearchArea[]
+  keywords Keyword[]
+  projects Project[]
+
+  @@index([status, publicationYear])
+  @@index([status, featured])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model PublicationAuthor {
+  publicationId String
+  authorId      String
+  position      Int
+  /// Affiliation as printed on this paper; it can differ between papers.
+  affiliation   String?
+
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  author      Author      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@id([publicationId, authorId])
+  @@index([authorId])
+}
+
+model Keyword {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  publications Publication[]
+}
+
+model ResearchArea {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String   @unique
+  summary      String
+  description  String?
+  icon         String   @default("sparkles")
+  published    Boolean  @default(false)
+  displayOrder Int      @default(0)
+  coverId      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cover               MediaFile?           @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  publications        Publication[]
+  projects            Project[]
+  conferenceAreas     ConferenceArea[]
+  recruitmentProjects RecruitmentProject[]
+  researchVideos      ResearchVideo[]
+
+  @@index([published, displayOrder])
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  title          String
+  summary        String
+  description    String?
+  objectives     String?
+  status         ProjectStatus @default(PLANNED)
+  published      Boolean       @default(false)
+  startDate      DateTime?
+  endDate        DateTime?
+  researchAreaId String?
+  coverId        String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  researchArea   ResearchArea?     @relation(fields: [researchAreaId], references: [id], onDelete: SetNull)
+  cover          MediaFile?        @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  members        ProjectMember[]
+  publications   Publication[]
+  researchVideos ResearchVideo[]
+  materials      ProjectMaterial[]
+
+  @@index([published, status])
+  @@index([researchAreaId])
+}
+
+model ProjectMember {
+  projectId    String
+  teamMemberId String
+  position     Int    @default(0)
+
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  teamMember TeamMember @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, teamMemberId])
+  @@index([teamMemberId])
+}
+
+model ResearchVideo {
+  id             String   @id @default(cuid())
+  title          String
+  description    String?
+  externalUrl    String?
+  videoFileId    String?  @unique
+  thumbnailId    String?
+  researchAreaId String?
+  projectId      String?
+  published      Boolean  @default(false)
+  displayOrder   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  videoFile    MediaFile?    @relation("ResearchVideoFile", fields: [videoFileId], references: [id], onDelete: Restrict)
+  thumbnail    MediaFile?    @relation("ResearchVideoThumbnail", fields: [thumbnailId], references: [id], onDelete: SetNull)
+  researchArea ResearchArea? @relation(fields: [researchAreaId], references: [id], onDelete: Cascade)
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([researchAreaId, published, displayOrder])
+  @@index([projectId, published, displayOrder])
+}
+
+model ProjectMaterial {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  fileId       String   @unique
+  projectId    String
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  file    MediaFile @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  project Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, displayOrder])
+}
+
+/// Conference information is publishable only after its official call has been checked.
+/// Deadline DateTimes are stored as instants for 23:59 AoE and displayed in both AoE and Dhaka.
+model Conference {
+  id                   String         @id @default(cuid())
+  slug                 String         @unique
+  name                 String
+  trackName            String?
+  rank                 ConferenceRank
+  officialUrl          String
+  location             String?
+  conferenceStartDate  String?
+  conferenceEndDate    String?
+  enrollmentDeadlineAt DateTime?
+  abstractDeadlineAt   DateTime?
+  paperDeadlineAt      DateTime?
+  commitDeadlineAt     DateTime?
+  notificationAt       DateTime?
+  pageLimit            String?
+  fee                  String?
+  reviewType           String?
+  criteria             String?
+  submissionNotes      String?
+  lastVerifiedAt       DateTime?
+  published            Boolean        @default(false)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  areas               ConferenceArea[]
+  recruitmentProjects RecruitmentProject[]
+
+  @@index([published, rank])
+  @@index([paperDeadlineAt])
+}
+
+model ConferenceArea {
+  conferenceId String
+  areaId       String
+
+  conference Conference   @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  area       ResearchArea @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@id([conferenceId, areaId])
+  @@index([areaId])
+}
+
+/// Recruitment projects are separate from the existing public Project catalogue.
+model RecruitmentProject {
+  id                   String            @id @default(cuid())
+  slug                 String            @unique
+  title                String
+  highlightTasks       String?
+  novelty              String?
+  methodology          String?
+  datasetPlan          String?
+  results              String?
+  problemSummary       String?
+  objectives           String?
+  expectedContribution String?
+  requiredSkills       String?
+  weeklyHours          Int?
+  internalDeadlineAt   DateTime?
+  recruitmentClosesAt  DateTime?
+  status               RecruitmentStatus @default(CLOSED)
+  published            Boolean           @default(false)
+  displayOrder         Int               @default(0)
+  researchAreaId       String
+  targetConferenceId   String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  researchArea     ResearchArea          @relation(fields: [researchAreaId], references: [id], onDelete: Restrict)
+  targetConference Conference?           @relation(fields: [targetConferenceId], references: [id], onDelete: SetNull)
+  positions        AuthorPosition[]
+  applications     ResearchApplication[]
+
+  @@index([researchAreaId, published, status, displayOrder])
+  @@index([targetConferenceId])
+}
+
+model AuthorPosition {
+  id                    String                   @id @default(cuid())
+  recruitmentProjectId  String
+  number                Int
+  displayName           String?
+  displayRole           String?
+  responsibility        String?
+  listedConsent         Boolean                  @default(false)
+  status                AuthorshipPositionStatus @default(OPEN)
+  filledByApplicationId String?                  @unique
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  recruitmentProject  RecruitmentProject    @relation(fields: [recruitmentProjectId], references: [id], onDelete: Cascade)
+  applications        ResearchApplication[] @relation("PositionApplications")
+  filledByApplication ResearchApplication?  @relation("PositionFill", fields: [filledByApplicationId], references: [id], onDelete: SetNull)
+
+  @@unique([recruitmentProjectId, number])
+  @@index([recruitmentProjectId, status])
+}
+
+model ResearchApplication {
+  id                   String            @id @default(cuid())
+  recruitmentProjectId String
+  positionId           String
+  name                 String
+  email                String
+  emailNormalized      String
+  phone                String?
+  institution          String
+  department           String
+  academicYear         String
+  skills               String
+  weeklyHours          Int
+  motivation           String
+  githubUrl            String?
+  scholarUrl           String?
+  cvId                 String            @unique
+  consentAt            DateTime
+  status               ApplicationStatus @default(NEW)
+  privateNotes         String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  recruitmentProject RecruitmentProject @relation(fields: [recruitmentProjectId], references: [id], onDelete: Cascade)
+  position           AuthorPosition     @relation("PositionApplications", fields: [positionId], references: [id], onDelete: Cascade)
+  cv                 MediaFile          @relation(fields: [cvId], references: [id], onDelete: Restrict)
+  fillsPosition      AuthorPosition?    @relation("PositionFill")
+
+  @@unique([positionId, emailNormalized])
+  @@index([recruitmentProjectId, status, createdAt])
+  @@index([positionId, status])
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String?
+  content     String
+  category    String
+  authorName  String
+  published   Boolean   @default(false)
+  featured    Boolean   @default(false)
+  publishedAt DateTime?
+  coverId     String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  cover     MediaFile? @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  createdBy Admin?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([published, publishedAt])
+}
+
+model ContactMessage {
+  id         String    @id @default(cuid())
+  name       String
+  email      String
+  subject    String
+  message    String
+  isRead     Boolean   @default(false)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([archivedAt, isRead])
+  @@index([createdAt])
+}
+
+/// Site-wide text and options. The list of valid keys lives in src/lib/settings-schema.ts.
+model WebsiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  adminId     String?
+  /// Kept as text so history stays readable after an account is removed.
+  adminName   String
+  action      String
+  entityType  String
+  entityId    String?
+  entityLabel String
+  createdAt   DateTime @default(now())
+
+  admin Admin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([adminId])
+}

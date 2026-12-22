@@ -1,0 +1,208 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@plugin "@tailwindcss/typography";
+
+:root {
+  color-scheme: light;
+  --navy: #101b35;
+  --navy-soft: #1b2a4d;
+  --royal: #3157d5;
+  --royal-deep: #2546b4;
+  --cyan: #16b8d4;
+  --primary-foreground: #ffffff;
+  --background: #f1f5fa;
+  --foreground: #182338;
+  --card: #f8fbff;
+  --muted: #e7eef7;
+  /* #718096 is the brand's muted colour. At 3.9:1 it is too faint for small text, so that uses a darker step. */
+  --muted-brand: #718096;
+  --muted-foreground: #5a677d;
+  --border: #d8e2ee;
+  --input: #c5d2e1;
+  --accent: #e3edfc;
+  --destructive: #c62f3b;
+  --success: #14795a;
+  --warning: #94590a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #070e1c;
+  --navy-soft: #111d32;
+  --royal: #8caaff;
+  --royal-deep: #b2c4ff;
+  --cyan: #54d9eb;
+  --primary-foreground: #091224;
+  --background: #0b1322;
+  --foreground: #e8eef8;
+  --card: #121e30;
+  --muted: #1b2a40;
+  --muted-brand: #a0afc4;
+  --muted-foreground: #b8c5d8;
+  --border: #2a3b54;
+  --input: #41536d;
+  --accent: #1a2c48;
+  --destructive: #ff858d;
+  --success: #66d7ad;
+  --warning: #ffc56c;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 26px -14px rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 16px 42px -16px rgb(0 0 0 / 0.7);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-navy: var(--navy);
+  --color-navy-soft: var(--navy-soft);
+  --color-royal: var(--royal);
+  --color-royal-deep: var(--royal-deep);
+  --color-cyan: var(--cyan);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--royal);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-brand: var(--muted-brand);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--royal);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --shadow-card: 0 1px 2px rgb(16 27 53 / 0.04), 0 6px 20px -10px rgb(16 27 53 / 0.12);
+  --shadow-pop: 0 12px 40px -12px rgb(16 27 53 / 0.28);
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
+  body { @apply bg-background text-foreground font-sans antialiased; }
+  h1, h2, h3 { @apply text-balance tracking-tight; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+  ::selection { background: color-mix(in srgb, var(--cyan) 30%, transparent); }
+}
+
+@utility shell {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  @variant sm { padding-inline: 2rem; }
+}
+
+.hero-atmosphere {
+  background:
+    radial-gradient(70% 90% at 78% 44%, rgb(22 184 212 / 0.16), transparent 68%),
+    radial-gradient(55% 75% at 8% 100%, rgb(49 87 213 / 0.24), transparent 68%),
+    linear-gradient(115deg, #0c1730 0%, var(--navy) 54%, #132344 100%);
+}
+
+.hero-atmosphere::before {
+  position: absolute;
+  top: -24%;
+  right: 4%;
+  width: min(52vw, 36rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(22 184 212 / 0.2), rgb(49 87 213 / 0.08) 38%, transparent 72%);
+  filter: blur(18px);
+  animation: hero-glow-drift 16s ease-in-out infinite alternate;
+  content: "";
+}
+
+.hero-atmosphere::after {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  content: "";
+  mask-image: linear-gradient(to bottom, black, transparent 92%);
+  pointer-events: none;
+}
+
+.page-header-atmosphere {
+  background:
+    radial-gradient(60% 120% at 92% 40%, rgb(22 184 212 / 0.1), transparent 70%),
+    linear-gradient(115deg, #f1f5fa 0%, #f8fbff 58%, #eaf3fb 100%);
+}
+
+:root[data-theme="dark"] .page-header-atmosphere {
+  background:
+    radial-gradient(60% 120% at 92% 40%, rgb(84 217 235 / 0.08), transparent 70%),
+    linear-gradient(115deg, #101b2c 0%, #142238 58%, #122a3a 100%);
+}
+
+.page-header-atmosphere::after {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(16 27 53 / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(16 27 53 / 0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+  content: "";
+  mask-image: linear-gradient(to right, transparent, black 62%, transparent);
+  pointer-events: none;
+}
+
+@keyframes hero-glow-drift {
+  from { transform: translate3d(-3%, 2%, 0) scale(0.92); }
+  to { transform: translate3d(8%, -3%, 0) scale(1.08); }
+}
+
+@keyframes enter-from-below {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.hero-enter,
+.page-header-enter {
+  animation: enter-from-below 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero-enter-delay-1 { animation-delay: 90ms; }
+.hero-enter-delay-2 { animation-delay: 180ms; }
+.hero-enter-delay-3 { animation-delay: 270ms; }
+
+.collaboration-band {
+  background:
+    radial-gradient(60% 180% at 92% 50%, rgb(22 184 212 / 0.1), transparent 72%),
+    linear-gradient(110deg, var(--card), var(--accent));
+}
+
+/* Long-form text written in the rich-text editor, on the site and inside the editor itself. */
+@utility rich-text {
+  @apply prose max-w-none leading-relaxed;
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-links: var(--royal);
+  --tw-prose-bullets: var(--muted-brand);
+  --tw-prose-counters: var(--muted-foreground);
+  & :where(h2, h3, h4) { letter-spacing: -0.01em; font-weight: 600; }
+  & > :first-child { margin-top: 0; }
+  & > :last-child { margin-bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
