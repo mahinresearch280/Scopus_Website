@@ -142,4 +142,5 @@ tests/               unit, integration, e2e
 - **Geist is bundled** with the app, so no request goes to a font service.
 - **Projects have a published switch** as well as a status, so they can be drafted.
 #   S c o p u s - W e b  
+ #   S c o p u s _ W e b s i t e  
  
